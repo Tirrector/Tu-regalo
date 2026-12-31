@@ -10,8 +10,28 @@
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
     html, body {
-      min-width: 1024px;
+      min-width: 100%;
       min-height: 100vh;
+@media (max-width: 600px) {
+  body {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    margin: 0;
+    box-sizing: border-box;
+  }
+
+  /* Si tu mensaje está en una tarjeta o div principal */
+  .contenedor, .card, .mensaje, main {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    text-align: center;
+  }
+}
     }
 
     body {
