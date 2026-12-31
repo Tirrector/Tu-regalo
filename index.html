@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1280, initial-scale=1.0" />
+  <title>Cuenta Regresiva & Retos</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=Playfair+Display:ital,wght@0,500;1,400&display=swap');
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      min-width: 1024px;
+      min-height: 100vh;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #07090d;
+      color: #f4f5f7;
+      font-family: 'Outfit', sans-serif;
+      overflow: hidden;
+      position: relative;
+      padding: 24px;
+      user-select: none;
+    }
+
+    #ps4-bg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+    }
+
+    /* Pantalla de entrada (solo una vez por navegador) */
+    .intro-gate {
+      position: relative;
+      z-index: 4;
+      display: none;
+      width: min(680px, calc(100vw - 48px));
+      padding: 44px 38px;
+      background: rgba(10, 12, 18, 0.78);
+      border: 1px solid rgba(255, 77, 90, 0.42);
+      border-radius: 28px;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.78);
+      text-align: left;
+      user-select: text;
+      animation: fadeIn 0.35s ease;
+    }
+
+    .intro-gate.active { display: block; }
+
+    .intro-copy {
+      font-size: 1.02rem;
+      line-height: 1.72;
+      color: rgba(255, 255, 255, 0.88);
+      margin-bottom: 14px;
+    }
+
+    .intro-actions {
+      margin-top: 28px;
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .intro-next-btn {
+      padding: 13px 28px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 77, 90, 0.75);
+      background: #e0283c;
+      color: #fff;
+      font-family: 'Outfit', sans-serif;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .intro-next-btn:hover {
+      transform: translateY(-2px);
+      background: #f03247;
+    }
+
+    /* Esquina superior izquierda: ÚNICO lugar para retos completados */
+    .completed-hud {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-width: 340px;
+    }
+
+    .completed-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(12, 15, 22, 0.78);
+      border: 1px solid rgba(255, 77, 90, 0.35);
+      backdrop-filter: blur(8px);
+      font-size: 0.76rem;
+      color: rgba(255, 255, 255, 0.9);
+      cursor: pointer;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .completed-badge:hover {
+      transform: translateX(3px);
+      border-color: rgba(255, 95, 110, 0.85);
+    }
+
+    .completed-code {
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: #ff6b78;
+    }
+
+    /* Contador principal -> se anima a la esquina superior derecha al abrir un reto */
+    .timer-dock {
+      position: fixed;
+      z-index: 3;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(900px, calc(100vw - 48px));
+      text-align: center;
+      padding: 52px 38px;
+      background: rgba(10, 12, 18, 0.56);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 28px;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.72);
+      transition:
+        top 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+        left 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+        width 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+        padding 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+        border-radius 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .timer-dock.hidden { display: none; }
+
+    .timer-dock.cornered {
+      top: 18px;
+      left: auto;
+      right: 18px;
+      transform: translate(0, 0);
+      width: auto;
+      padding: 12px 16px;
+      border-radius: 16px;
+    }
+
+    .gift-title {
+      font-size: clamp(1rem, 2vw, 1.18rem);
+      color: rgba(255, 255, 255, 0.92);
+      margin-bottom: 30px;
+    }
+
+    .gift-title span { color: rgba(255, 255, 255, 0.55); font-weight: 300; }
+
+    .timer-dock.cornered .gift-title,
+    .timer-dock.cornered .challenge-trigger,
+    .timer-dock.cornered .sync-status {
+      display: none;
+    }
+
+    .countdown {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+    }
+
+    .timer-dock.cornered .countdown { gap: 8px; }
+
+    .time-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 77, 90, 0.32);
+      border-radius: 20px;
+      padding: 28px 12px;
+    }
+
+    .timer-dock.cornered .time-box { padding: 6px 10px; border-radius: 10px; }
+
+    .number {
+      display: block;
+      font-size: clamp(2.5rem, 6vw, 4.4rem);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      margin-bottom: 10px;
+      text-shadow: 0 0 24px rgba(255, 59, 77, 0.48);
+    }
+
+    .timer-dock.cornered .number { font-size: 1rem; margin-bottom: 2px; text-shadow: none; }
+
+    .label {
+      font-size: 0.78rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.62);
+    }
+
+    .timer-dock.cornered .label { font-size: 0.58rem; letter-spacing: 0.08em; }
+
+    .challenge-trigger {
+      margin-top: 28px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .pending-notice {
+      width: 100%;
+      font-size: 0.9rem;
+      color: #ff9aa3;
+      margin-bottom: 4px;
+    }
+
+    .challenge-btn {
+      padding: 12px 24px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 77, 90, 0.65);
+      background: rgba(224, 40, 60, 0.22);
+      color: #fff;
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.98rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .challenge-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      background: rgba(224, 40, 60, 0.42);
+    }
+
+    .challenge-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .sync-status {
+      margin-top: 14px;
+      font-size: 0.76rem;
+      color: rgba(255, 255, 255, 0.45);
+      letter-spacing: 0.04em;
+    }
+
+    .final-code-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 22px;
+      border-radius: 16px;
+      background: rgba(224, 40, 60, 0.16);
+      border: 1px dashed rgba(255, 95, 110, 0.8);
+    }
+
+    .final-code-value {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: #fff;
+      user-select: all;
+    }
+
+    .copy-btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover { background: rgba(224, 40, 60, 0.4); }
+
+    /* Panel principal del reto */
+    .challenge-stage {
+      position: relative;
+      z-index: 2;
+      display: none;
+      width: min(680px, calc(100vw - 48px));
+      padding: 42px 34px;
+      background: rgba(10, 12, 18, 0.72);
+      border: 1px solid rgba(255, 77, 90, 0.35);
+      border-radius: 26px;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.75);
+      text-align: center;
+    }
+
+    .challenge-stage.hidden { display: none !important; }
+    .challenge-stage.active { display: block; animation: fadeIn 0.35s ease; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .stage-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      font-size: 0.86rem;
+      color: rgba(255, 255, 255, 0.68);
+    }
+
+    .stage-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .back-link,
+    .hint-btn {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.84rem;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .hint-btn {
+      border-color: rgba(255, 107, 120, 0.55);
+      color: #ff9aa3;
+    }
+
+    .hint-btn:hover,
+    .back-link:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .hint-box {
+      display: none;
+      margin: 0 auto 18px;
+      max-width: 520px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: rgba(224, 40, 60, 0.14);
+      border: 1px solid rgba(255, 107, 120, 0.38);
+      font-size: 0.9rem;
+      color: #ffd4d8;
+    }
+
+    .challenge-title { font-family: 'Playfair Display', serif; font-size: 2rem; margin-bottom: 10px; }
+    .challenge-prompt { color: rgba(255, 255, 255, 0.82); line-height: 1.6; margin-bottom: 22px; }
+
+    .answer-row { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+
+    .answer-input {
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      background: rgba(0, 0, 0, 0.4);
+      color: #fff;
+      font-family: 'Outfit', sans-serif;
+      font-size: 1rem;
+      width: 260px;
+      outline: none;
+    }
+
+    .submit-btn {
+      padding: 12px 22px;
+      border-radius: 12px;
+      border: none;
+      background: #e0283c;
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: 'Outfit', sans-serif;
+    }
+
+    .feedback { margin-top: 14px; min-height: 22px; font-size: 0.92rem; color: #ff7b87; }
+
+    .review-box {
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 0.92rem;
+      color: rgba(255, 255, 255, 0.86);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="ps4-bg"></canvas>
+
+  <!-- Pantalla de entrada (solo una vez por navegador) -->
+  <section class="intro-gate" id="intro-gate" aria-live="polite">
+    <p class="intro-copy">
+      Holaaas Suri, este no es tu regalo completo; solo es una pequeña parte y, de paso, también es una prueba de cómo funcionan las páginas. Espero que lo poco que veas de esta página lo disfrutes.
+    </p>
+    <p class="intro-copy">
+      El reto, básicamente, es que cada cierto tiempo aleatorio, hasta que el contador llegue a cero, van a salir preguntas aleatorias que dejé para ti. Si respondes bien esas preguntas, te darán una pequeña parte de un código: son 6 preguntas y 6 partes. Al final, si completaste todos los retos, te darán un código; guárdalo, porque lo necesitarás después. Sin nada más que decir, espero que te agrade y te dejo.
+    </p>
+    <div class="intro-actions">
+      <button class="intro-next-btn" id="intro-next-btn" type="button">Siguiente</button>
+    </div>
+  </section>
+
+  <!-- Esquina superior izquierda: ÚNICO lugar para retos completados -->
+  <aside class="completed-hud" id="completed-hud"></aside>
+
+  <!-- Contador principal -->
+  <section class="timer-dock" id="timer-dock">
+    <p class="gift-title">
+      Tu proximo y verdadero regalo es en... <span>(tambien te toca esperar)</span>
+    </p>
+
+    <div class="countdown">
+      <div class="time-box"><span class="number" id="days">--</span><span class="label">Días</span></div>
+      <div class="time-box"><span class="number" id="hours">--</span><span class="label">Horas</span></div>
+      <div class="time-box"><span class="number" id="minutes">--</span><span class="label">Minutos</span></div>
+      <div class="time-box"><span class="number" id="seconds">--</span><span class="label">Segundos</span></div>
+    </div>
+
+    <div class="challenge-trigger" id="challenge-trigger"></div>
+    <p class="sync-status" id="sync-status"></p>
+  </section>
+
+  <!-- Escenario del reto -->
+  <main class="challenge-stage" id="challenge-stage">
+    <div class="stage-top">
+      <span id="attempts-label">Intentos restantes: 3</span>
+      <div class="stage-actions">
+        <button class="hint-btn" id="toggle-hint" type="button">Pista</button>
+        <button class="back-link" id="back-to-timer" type="button">Volver al contador</button>
+      </div>
+    </div>
+    <h1 class="challenge-title" id="stage-title">Reto</h1>
+    <p class="challenge-prompt" id="stage-prompt"></p>
+    <div class="hint-box" id="hint-box"></div>
+
+    <form class="answer-row" id="challenge-form">
+      <input type="text" class="answer-input" id="answer-input" placeholder="Escribe tu respuesta..." autocomplete="off" />
+      <button class="submit-btn" type="submit">Responder</button>
+    </form>
+
+    <p class="feedback" id="stage-feedback"></p>
+    <div class="review-box" id="review-box" style="display:none;"></div>
+  </main>
+
+  <script>
+    const SYNC_ENDPOINT = "https://script.google.com/macros/s/AKfycby4BR3vLWEkpT6RKsWW78UeAJWAkwDtx6iytZiIeiPmx2LnjXgtGawtY8eEAxzesB_G/exec";
+    const TARGET_DATE = new Date("2027-03-23T00:00:00-05:00").getTime();
+    const UNLOCK_ALL_DATE = new Date("2027-03-22T00:00:00-05:00").getTime();
+    const STORAGE_KEY = "ps4_gift_challenges_v8";
+    const CLOCK_GUARD_KEY = "ps4_gift_clock_guard_v1";
+    const INTRO_SEEN_KEY = "ps4_gift_intro_seen_v1";
+
+    async function syncProgressToCloud(ch, entry) {
+      if (!SYNC_ENDPOINT || SYNC_ENDPOINT === "PEGAR_AQUI_TU_URL") return;
+      try {
+        await fetch(SYNC_ENDPOINT, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            timestamp: new Date().toISOString(),
+            challengeId: ch.id,
+            challengeName: ch.name,
+            answer: entry.answer || "",
+            attempts: entry.attempts || 0,
+            completed: Boolean(entry.completed),
+            code: ch.code || ""
+          })
+        });
+      } catch (_) {}
+    }
+
+    function hasSeenIntro() {
+      try {
+        return localStorage.getItem(INTRO_SEEN_KEY) === "1";
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function markIntroSeen() {
+      try {
+        localStorage.setItem(INTRO_SEEN_KEY, "1");
+      } catch (_) {}
+    }
+
+    function initIntroGate() {
+      const introEl = document.getElementById("intro-gate");
+      const timerDock = document.getElementById("timer-dock");
+      const stage = document.getElementById("challenge-stage");
+      const hud = document.getElementById("completed-hud");
+      const nextBtn = document.getElementById("intro-next-btn");
+
+      if (!hasSeenIntro()) {
+        introEl.classList.add("active");
+        timerDock.classList.add("hidden");
+        stage.classList.add("hidden");
+        hud.style.display = "none";
+      } else {
+        introEl.classList.remove("active");
+        timerDock.classList.remove("hidden");
+        stage.classList.remove("hidden");
+        hud.style.display = "";
+      }
+
+      nextBtn.addEventListener("click", () => {
+        markIntroSeen();
+        introEl.classList.remove("active");
+        timerDock.classList.remove("hidden");
+        stage.classList.remove("hidden");
+        hud.style.display = "";
+      });
+    }
+
+    function escapeHtml(str = "") {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function normalizeText(str = "") {
+      return String(str)
+        .trim()
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/\s+/g, " ");
+    }
+
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 3500) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function copyTextSafe(text) {
+      if (navigator.clipboard?.writeText) {
+        return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+      }
+      return Promise.resolve(fallbackCopy(text));
+    }
+
+    function fallbackCopy(text) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    // --- SINCRONIZACIÓN ESTRICTA DE HORA REAL (ECUADOR UTC-5) ---
+    let timeOffsetMs = 0;
+    let trustedTimeReady = false;
+    let lastSyncAttempt = 0;
+    let syncInFlight = null;
+
+    function applyServerTime(serverMs, label) {
+      if (!Number.isFinite(serverMs)) return false;
+      timeOffsetMs = serverMs - Date.now();
+      trustedTimeReady = true;
+      document.getElementById("sync-status").textContent = label;
+      return true;
+    }
+
+    async function syncEcuadorTime() {
+      if (syncInFlight) return syncInFlight;
+      lastSyncAttempt = Date.now();
+      const statusEl = document.getElementById("sync-status");
+
+      syncInFlight = (async () => {
+        try {
+          const res = await fetchWithTimeout("https://worldtimeapi.org/api/timezone/America/Guayaquil", {
+            cache: "no-store"
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (applyServerTime(new Date(data.datetime).getTime(), "Hora verificada · Ecuador (UTC-5)")) {
+              return;
+            }
+          }
+        } catch (_) {}
+
+        try {
+          const res = await fetchWithTimeout("https://timeapi.io/api/time/current/zone?timeZone=America%2FGuayaquil", {
+            cache: "no-store"
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (applyServerTime(new Date(data.dateTime).getTime(), "Hora verificada · Ecuador (UTC-5)")) {
+              return;
+            }
+          }
+        } catch (_) {}
+
+        try {
+          const headRes = await fetchWithTimeout(window.location.href, { method: "HEAD", cache: "no-store" });
+          const dateHeader = headRes.headers.get("date");
+          if (dateHeader && applyServerTime(new Date(dateHeader).getTime(), "Hora verificada por servidor (UTC-5)")) {
+            return;
+          }
+        } catch (_) {}
+
+        // Sin fallback a reloj local: evita que el dispositivo adelantado altere el contador
+        trustedTimeReady = false;
+        statusEl.textContent = "Verificando hora oficial (UTC-5)...";
+      })().finally(() => {
+        syncInFlight = null;
+      });
+
+      return syncInFlight;
+    }
+
+    function getTrustedNow() {
+      if (!trustedTimeReady && Date.now() - lastSyncAttempt > 10000) {
+        syncEcuadorTime();
+      }
+      if (!trustedTimeReady) return null;
+
+      const trustedNow = Date.now() + timeOffsetMs;
+      if (!Number.isFinite(trustedNow)) return null;
+
+      try {
+        const prev = Number(localStorage.getItem(CLOCK_GUARD_KEY) || 0);
+        const safePrev = Number.isFinite(prev) ? prev : 0;
+        localStorage.setItem(CLOCK_GUARD_KEY, String(Math.max(safePrev, trustedNow)));
+      } catch (_) {}
+
+      return trustedNow;
+    }
+
+    function seededRandom(seed) {
+      let s = seed % 2147483647;
+      if (s <= 0) s += 2147483646;
+      return () => (s = (s * 16807) % 2147483647) / 2147483647;
+    }
+
+    function pickTwoDays(year, month, maxDay, seedOffset) {
+      const rand = seededRandom(year * 1000 + month * 37 + seedOffset);
+      const d1 = Math.floor(rand() * maxDay) + 1;
+      let d2 = Math.floor(rand() * maxDay) + 1;
+      if (d2 === d1) d2 = d1 < maxDay ? d1 + 1 : d1 - 1;
+      return [d1, d2].sort((a, b) => a - b);
+    }
+
+    const [e1, e2] = pickTwoDays(2027, 1, 31, 11);
+    const [f1, f2] = pickTwoDays(2027, 2, 28, 29);
+    const [m1, m2] = pickTwoDays(2027, 3, 21, 47);
+
+    // Orden estricto 1 -> 6
+    const CHALLENGES = [
+      {
+        id: 1,
+        name: "Reto 1",
+        date: `2027-01-${String(e1).padStart(2, "0")}`,
+        code: "K9M",
+        prompt: "¿Cuál es el tema del que podría hablar durante horas?",
+        hint: "No hay un tema específico.",
+        answers: [
+          "cualquiera",
+          "cualquier tema",
+          "cualquier cosa",
+          "cualquier opcion",
+          "cualquier respuesta",
+          "lo que sea",
+          "no importa"
+        ]
+      },
+      {
+        id: 2,
+        name: "Reto 2",
+        date: `2027-01-${String(e2).padStart(2, "0")}`,
+        code: "4VQ",
+        prompt: "¿Cómo te suelo llamar normalmente?",
+        hint: "Siempre te llamo de esta manera.",
+        answers: ["mala"]
+      },
+      {
+        id: 3,
+        name: "Reto 3",
+        date: `2027-02-${String(f1).padStart(2, "0")}`,
+        code: "X7P",
+        prompt: "¿Te bañas?",
+        hint: "No lo haces.",
+        answers: ["no"]
+      },
+      {
+        id: 4,
+        name: "Reto 4",
+        date: `2027-02-${String(f2).padStart(2, "0")}`,
+        code: "2RN",
+        prompt: "¿Cuál es la combinación de nuestros colores favoritos?",
+        hint: "Dos colores muy bonitos (L y A).",
+        answers: ["azul violaceo", "morado azulado"]
+      },
+      {
+        id: 5,
+        name: "Reto 5",
+        date: `2027-03-${String(m1).padStart(2, "0")}`,
+        code: "8ZT",
+        prompt: "Adivinanza: Soy un contraste de imprenta con alma de carnívoro, pero mi hambre es verde y mi defensa es un bostezo. ¿Quién soy?",
+        hint: "Es demasiado abrazable.",
+        matchKeywords: ["panda"]
+      },
+      {
+        id: 6,
+        name: "Reto 6",
+        date: `2027-03-${String(m2).padStart(2, "0")}`,
+        code: "5WL",
+        prompt: "¿Qué conversación nuestra recuerdas sin necesidad de verla?",
+        hint: "Respuesta abierta: escribe lo que recuerdes.",
+        openEnded: true,
+        answers: []
+      }
+    ].sort((a, b) => a.id - b.id);
+
+    function getEcuadorDateKey(ts = getTrustedNow()) {
+      if (ts === null) return "";
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Guayaquil",
+        year: "numeric", month: "2-digit", day: "2-digit"
+      }).formatToParts(new Date(ts));
+      const y = parts.find(p => p.type === "year").value;
+      const m = parts.find(p => p.type === "month").value;
+      const d = parts.find(p => p.type === "day").value;
+      return `${y}-${m}-${d}`;
+    }
+
+    function loadState() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; }
+      catch { return {}; }
+    }
+
+    let state = loadState();
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+      catch (_) {}
+    }
+
+    function arePreviousChallengesCompleted(id) {
+      return CHALLENGES
+        .filter(ch => ch.id < id)
+        .every(ch => Boolean(state[ch.id]?.completed));
+    }
+
+    function areAllChallengesCompleted() {
+      return CHALLENGES.every(ch => Boolean(state[ch.id]?.completed));
+    }
+
+    function getCompletedCount() {
+      return CHALLENGES.filter(ch => Boolean(state[ch.id]?.completed)).length;
+    }
+
+    function isRescueWindowActive(now = getTrustedNow()) {
+      return trustedTimeReady && now !== null && now >= UNLOCK_ALL_DATE && !areAllChallengesCompleted();
+    }
+
+    function hasNegation(normVal) {
+      return /(^|\s)(no|nunca|jamas|tampoco)(\s|$)/.test(normVal);
+    }
+
+    let activeChallengeId = null;
+    let lastTriggerSignature = "";
+    let countdownFinished = false;
+
+    function getChallengeStatus(ch) {
+      const saved = state[ch.id] || { attempts: 0, completed: false, answer: "" };
+      if (saved.completed) return "completed";
+      if (!trustedTimeReady) return "inactive";
+
+      if (!arePreviousChallengesCompleted(ch.id)) return "sequence_locked";
+
+      const now = getTrustedNow();
+      if (now === null) return "inactive";
+      const todayKey = getEcuadorDateKey(now);
+
+      if (todayKey === ch.date) return saved.attempts >= 3 ? "locked" : "available";
+      if (isRescueWindowActive(now)) return "rescue";
+      return "inactive";
+    }
+
+    function renderCompletedHud() {
+      const hud = document.getElementById("completed-hud");
+      hud.innerHTML = "";
+      [...CHALLENGES]
+        .sort((a, b) => a.id - b.id)
+        .forEach(ch => {
+          if (state[ch.id]?.completed) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "completed-badge";
+            btn.innerHTML = `<span>${escapeHtml(ch.name)} completado</span><span class="completed-code">${escapeHtml(ch.code)}</span>`;
+            btn.addEventListener("click", () => openChallenge(ch.id));
+            hud.appendChild(btn);
+          }
+        });
+    }
+
+    function renderTriggers(force = false) {
+      const trigger = document.getElementById("challenge-trigger");
+      const now = getTrustedNow();
+      const allCompleted = areAllChallengesCompleted();
+      const isPastTarget = trustedTimeReady && now !== null && now >= TARGET_DATE;
+
+      if (isPastTarget && allCompleted) {
+        if (lastTriggerSignature === "FINISHED" && !force) return;
+        lastTriggerSignature = "FINISHED";
+        const fullCode = [...CHALLENGES]
+          .sort((a, b) => a.id - b.id)
+          .map(c => c.code)
+          .join("-");
+        trigger.innerHTML = `
+          <div class="final-code-box">
+            <span class="final-code-value" id="final-code-value">${escapeHtml(fullCode)}</span>
+            <button class="copy-btn" id="copy-final-code" type="button">Copiar</button>
+          </div>
+        `;
+        document.getElementById("copy-final-code").addEventListener("click", async (e) => {
+          await copyTextSafe(fullCode);
+          e.target.textContent = "¡Copiado!";
+          setTimeout(() => (e.target.textContent = "Copiar"), 1800);
+        });
+        return;
+      }
+
+      const orderedChallenges = [...CHALLENGES].sort((a, b) => a.id - b.id);
+      const activeChallenges = orderedChallenges.filter(ch => {
+        const st = getChallengeStatus(ch);
+        return st === "available" || st === "locked" || st === "rescue";
+      });
+
+      const pendingNoticeText = (isPastTarget && !allCompleted)
+        ? `Ya llegó la fecha final: completa los retos pendientes (${getCompletedCount()}/${CHALLENGES.length}) para liberar el código completo.`
+        : "";
+
+      const signature = `${pendingNoticeText}::` + activeChallenges
+        .map(ch => `${ch.id}:${getChallengeStatus(ch)}`)
+        .join("|");
+
+      if (signature === lastTriggerSignature && !force) return;
+      lastTriggerSignature = signature;
+
+      trigger.innerHTML = "";
+      if (pendingNoticeText) {
+        const notice = document.createElement("p");
+        notice.className = "pending-notice";
+        notice.textContent = pendingNoticeText;
+        trigger.appendChild(notice);
+      }
+
+      activeChallenges.forEach(ch => {
+        const st = getChallengeStatus(ch);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "challenge-btn";
+        if (st === "locked") {
+          btn.textContent = `${ch.name} (Bloqueado hasta un próximo día)`;
+          btn.disabled = true;
+        } else if (st === "rescue") {
+          btn.textContent = `${ch.name} · Intentos ilimitados`;
+        } else {
+          btn.textContent = ch.name;
+        }
+        btn.addEventListener("click", () => openChallenge(ch.id));
+        trigger.appendChild(btn);
+      });
+    }
+
+    function openChallenge(id) {
+      const ch = CHALLENGES.find(c => c.id === id);
+      if (!ch) return;
+      const st = getChallengeStatus(ch);
+      if (st === "locked" || st === "inactive" || st === "sequence_locked") return;
+
+      activeChallengeId = id;
+      const saved = state[id] || { attempts: 0, completed: false, answer: "" };
+
+      document.getElementById("timer-dock").classList.add("cornered");
+      const stage = document.getElementById("challenge-stage");
+      stage.classList.add("active");
+
+      document.getElementById("stage-title").textContent = ch.name;
+      document.getElementById("stage-prompt").textContent = ch.prompt;
+      document.getElementById("stage-feedback").textContent = "";
+
+      const hintBox = document.getElementById("hint-box");
+      hintBox.style.display = "none";
+      hintBox.textContent = `Pista: ${ch.hint || "Sin pista disponible."}`;
+
+      const form = document.getElementById("challenge-form");
+      const reviewBox = document.getElementById("review-box");
+      const attemptsLabel = document.getElementById("attempts-label");
+
+      if (saved.completed) {
+        form.style.display = "none";
+        attemptsLabel.textContent = `Completado · Código: ${ch.code}`;
+        reviewBox.style.display = "block";
+        reviewBox.innerHTML = `Tu respuesta: <strong>${escapeHtml(saved.answer)}</strong><br>Fragmento obtenido: <strong>${escapeHtml(ch.code)}</strong>`;
+      } else {
+        form.style.display = "flex";
+        reviewBox.style.display = "none";
+        const isRescue = isRescueWindowActive();
+        attemptsLabel.textContent = isRescue
+          ? "Intentos restantes: ∞"
+          : `Intentos restantes: ${Math.max(0, 3 - saved.attempts)}`;
+        const input = document.getElementById("answer-input");
+        input.value = "";
+        input.placeholder = ch.openEnded ? "Escribe tu respuesta..." : "Escribe tu respuesta...";
+        input.focus();
+      }
+    }
+
+    document.getElementById("toggle-hint").addEventListener("click", () => {
+      const hintBox = document.getElementById("hint-box");
+      hintBox.style.display = hintBox.style.display === "block" ? "none" : "block";
+    });
+
+    document.getElementById("back-to-timer").addEventListener("click", () => {
+      activeChallengeId = null;
+      document.getElementById("challenge-stage").classList.remove("active");
+      document.getElementById("timer-dock").classList.remove("cornered");
+    });
+
+    document.getElementById("challenge-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const ch = CHALLENGES.find(c => c.id === activeChallengeId);
+      if (!ch) return;
+
+      const input = document.getElementById("answer-input");
+      const rawVal = input.value.trim();
+      const normVal = normalizeText(rawVal);
+      if (!normVal) return;
+
+      const saved = state[ch.id] || { attempts: 0, completed: false, answer: "" };
+      const isRescue = isRescueWindowActive();
+      const acceptedAnswers = (ch.answers || []).map(normalizeText);
+      const keywords = (ch.matchKeywords || []).map(normalizeText);
+      const keywordMatch = keywords.length > 0 && !hasNegation(normVal) && keywords.some(kw => normVal.includes(kw));
+
+      const isCorrect = ch.openEnded
+        ? true
+        : (acceptedAnswers.includes(normVal) || keywordMatch);
+
+      if (isCorrect) {
+        state[ch.id] = { attempts: saved.attempts + 1, completed: true, answer: rawVal };
+        saveState();
+        renderCompletedHud();
+        renderTriggers(true);
+        openChallenge(ch.id);
+        await syncProgressToCloud(ch, state[ch.id]);
+      } else {
+        const nextAttempts = saved.attempts + 1;
+        state[ch.id] = { ...saved, attempts: nextAttempts };
+        saveState();
+        await syncProgressToCloud(ch, state[ch.id]);
+
+        if (!isRescue && nextAttempts >= 3) {
+          document.getElementById("challenge-form").style.display = "none";
+          document.getElementById("attempts-label").textContent = "Intentos restantes: 0";
+          document.getElementById("stage-feedback").textContent =
+            "Agotaste tus 3 intentos. Queda bloqueado hasta un próximo día.";
+          renderTriggers(true);
+        } else {
+          const rem = isRescue ? "∞" : 3 - nextAttempts;
+          document.getElementById("attempts-label").textContent = `Intentos restantes: ${rem}`;
+          document.getElementById("stage-feedback").textContent = "No es correcto, inténtalo de nuevo.";
+        }
+      }
+    });
+
+    function pad(n) { return String(n).padStart(2, "0"); }
+
+    function updateCountdown() {
+      const now = getTrustedNow();
+      if (!trustedTimeReady || now === null) {
+        ["days", "hours", "minutes", "seconds"].forEach(id => (document.getElementById(id).textContent = "--"));
+        renderTriggers(false);
+        return;
+      }
+
+      const diff = TARGET_DATE - now;
+      if (diff <= 0) {
+        ["days", "hours", "minutes", "seconds"].forEach(id => (document.getElementById(id).textContent = "00"));
+        if (!countdownFinished) {
+          countdownFinished = true;
+          renderTriggers(true);
+        }
+        return;
+      }
+
+      document.getElementById("days").textContent = pad(Math.floor(diff / 86400000));
+      document.getElementById("hours").textContent = pad(Math.floor((diff % 86400000) / 3600000));
+      document.getElementById("minutes").textContent = pad(Math.floor((diff % 3600000) / 60000));
+      document.getElementById("seconds").textContent = pad(Math.floor((diff % 60000) / 1000));
+      renderTriggers(false);
+    }
+
+    initIntroGate();
+    renderCompletedHud();
+    syncEcuadorTime().then(() => {
+      updateCountdown();
+      renderTriggers(true);
+    });
+    setInterval(updateCountdown, 1000);
+    setInterval(syncEcuadorTime, 15 * 60 * 1000);
+    addEventListener("online", () => syncEcuadorTime());
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && !trustedTimeReady) {
+        syncEcuadorTime();
+      }
+    });
+
+    // Fondo PS4 animado
+    const canvas = document.getElementById("ps4-bg");
+    const ctx = canvas.getContext("2d");
+    let width, height, t = 0;
+    function resize() { width = canvas.width = innerWidth; height = canvas.height = innerHeight; }
+    addEventListener("resize", resize);
+    resize();
+
+    function drawWave(yOff, amp, freq, spd, color) {
+      ctx.beginPath();
+      for (let x = 0; x <= width; x += 12) {
+        const y = height * yOff + Math.sin(x * freq + t * spd) * amp;
+        x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+
+    (function loop() {
+      const grad = ctx.createRadialGradient(width * 0.85, height * 0.15, 0, width * 0.5, height * 0.5, width * 0.85);
+      grad.addColorStop(0, "#2d0a12");
+      grad.addColorStop(0.45, "#0d1017");
+      grad.addColorStop(1, "#050608");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+
+      drawWave(0.28, 46, 0.0022, 0.008, "rgba(255,255,255,0.22)");
+      drawWave(0.33, 60, 0.0018, 0.006, "rgba(220,38,55,0.38)");
+      drawWave(0.74, 56, 0.0020, -0.007, "rgba(255,255,255,0.32)");
+      drawWave(0.80, 70, 0.0015, 0.005, "rgba(200,25,45,0.45)");
+      t += 1;
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
